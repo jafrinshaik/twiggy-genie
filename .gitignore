@@ -1,0 +1,21 @@
+@"
+# Python
+venv/
+__pycache__/
+*.pyc
+
+# Environment secrets
+.env
+*.env
+
+# Database
+*.db
+
+# Frontend
+node_modules/
+dist/
+
+# VS Code
+.vscode/
+"@ | Set-Content .gitignore
+.venv/

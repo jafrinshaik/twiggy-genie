@@ -1,0 +1,36 @@
+
+# Backend framework
+fastapi
+uvicorn[standard]
+
+# Database
+sqlalchemy
+
+# Configuration
+python-dotenv
+pydantic
+pydantic-settings
+
+# Authentication and security
+python-jose[cryptography]
+pwdlib[argon2]
+python-multipart
+email-validator
+
+# AI integration
+google-genai
+
+# MCP server
+mcp
+
+# HTTP and streaming
+httpx
+sse-starlette
+
+# Testing
+pytest
+pytest-asyncio
+tzdata
+pwdlib[argon2] 
+python-jose[cryptography]
+email-validator
