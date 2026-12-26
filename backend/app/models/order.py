@@ -32,6 +32,10 @@ class Order(Base):
         unique=True,
         nullable=True
     )
+    confirmation_expires_at = Column(
+    DateTime(timezone=False),
+    nullable=True
+    )
 
     created_at = Column(
         DateTime(timezone=True),
