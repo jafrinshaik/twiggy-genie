@@ -3,7 +3,14 @@ from mcp.server.auth.provider import AccessToken
 
 from app.core.security import decode_access_token
 from app.database.connection import SessionLocal
+
+# Import all models so SQLAlchemy can register relationships.
 from app.models.user import User
+from app.models.cart import Cart
+from app.models.order import Order
+from app.models.chat import ChatSession
+from app.models.dish import Dish
+from app.models.restaurant import Restaurant
 
 
 class TwiggyTokenVerifier:
@@ -14,19 +21,19 @@ class TwiggyTokenVerifier:
 
     async def verify_token(self, token: str) -> AccessToken | None:
 
-        # Validate JWT signature, expiry and token type
+        # Validate JWT signature and expiry.
         payload = decode_access_token(token)
 
         if not payload:
             return None
 
-        # Extract authenticated user ID
+        # Extract authenticated user ID.
         try:
             user_id = int(payload.get("sub"))
-        except (ValueError, TypeError):
+            expires_at = int(payload["exp"])
+        except (ValueError, TypeError, KeyError):
             return None
 
-        # Verify that the user still exists
         db = SessionLocal()
 
         try:
@@ -41,14 +48,15 @@ class TwiggyTokenVerifier:
                 token=token,
                 client_id="twiggy-genie",
                 scopes=[],
-                expires_at=int(payload["exp"]),
+                expires_at=expires_at,
                 subject=str(user.id),
                 claims={
                     "user_id": user.id
                 }
             )
 
-        except (KeyError, TypeError, ValueError):
+        except Exception as error:
+            print("MCP token verification error:", repr(error))
             return None
 
         finally:

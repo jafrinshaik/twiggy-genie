@@ -69,7 +69,13 @@ def get_authenticated_user(db):
 
 
 def normalize_value(value):
-    return str(value or "").strip().lower().replace("-", " ").replace("_", " ")
+    return (
+        str(value or "")
+        .strip()
+        .lower()
+        .replace("-", " ")
+        .replace("_", " ")
+    )
 
 
 def normalize_allergen(value):
@@ -91,9 +97,7 @@ def normalize_allergen(value):
 
 
 def check_diet(user, dish):
-    """
-    Checks whether a dish is compatible with the user's diet.
-    """
+    """Check whether a dish is compatible with the user's diet."""
 
     diet = normalize_value(user.diet)
     veg_type = normalize_value(dish.veg_type)
@@ -123,10 +127,7 @@ def check_diet(user, dish):
 
 
 def check_allergens(user, dish):
-    """
-    Returns False if a dish contains any allergen
-    listed in the user's profile.
-    """
+    """Return False if a dish contains a user's listed allergen."""
 
     user_allergens = {
         normalize_allergen(item)
@@ -372,7 +373,7 @@ def search_restaurants(
 @mcp.tool()
 def get_menu(restaurant_id: str) -> dict:
     """
-    Retrieve the menu of a restaurant.
+    Retrieve a restaurant menu.
     Only returns dishes compatible with the user's diet
     and allergen restrictions.
     """
@@ -430,7 +431,6 @@ def get_menu(restaurant_id: str) -> dict:
 # TOOL 3: ADD DISH TO CART
 # ============================================================
 
-
 @mcp.tool()
 def add_to_cart(
     dish_id: str,
@@ -472,17 +472,24 @@ def add_to_cart(
         if not check_dish_safety(user, dish):
             return {
                 "success": False,
-                "message": "Dish violates your dietary or allergen restrictions."
+                "message": (
+                    "Dish violates your dietary or allergen restrictions."
+                )
             }
 
         cart = get_user_cart(db, user)
-
         current_restaurant = get_restaurant_for_cart(db, cart)
 
-        if current_restaurant and current_restaurant.id != restaurant.id:
+        if (
+            current_restaurant
+            and current_restaurant.id != restaurant.id
+        ):
             return {
                 "success": False,
-                "message": "Clear your cart before adding dishes from another restaurant."
+                "message": (
+                    "Clear your cart before adding dishes "
+                    "from another restaurant."
+                )
             }
 
         existing_item = db.query(CartItem).filter(
@@ -490,7 +497,10 @@ def add_to_cart(
             CartItem.dish_id == dish.id
         ).first()
 
-        current_quantity = existing_item.quantity if existing_item else 0
+        current_quantity = (
+            existing_item.quantity if existing_item else 0
+        )
+
         new_quantity = current_quantity + quantity
 
         if new_quantity > 20:
@@ -532,16 +542,75 @@ def add_to_cart(
         db.close()
 
 
+# ============================================================
+# TOOL 4: CLEAR CART
+# ============================================================
+
+
+@mcp.tool()
+def clear_cart() -> dict:
+    """
+    Clear all items from the authenticated user's current cart.
+    Does not cancel or delete existing orders.
+    """
+
+    db = SessionLocal()
+
+    try:
+        user = get_authenticated_user(db)
+
+        cart = get_user_cart(db, user)
+
+        # Count items before deletion.
+        removed_count = (
+            db.query(CartItem)
+            .filter(CartItem.cart_id == cart.id)
+            .with_entities(CartItem.quantity)
+            .all()
+        )
+
+        total_removed = sum(
+            item.quantity for item in removed_count
+        )
+
+        # Delete cart items directly instead of clearing
+        # the SQLAlchemy relationship collection.
+        db.query(CartItem).filter(
+            CartItem.cart_id == cart.id
+        ).delete(synchronize_session=False)
+
+        db.commit()
+
+        # Refresh the cart after deletion.
+        db.expire(cart, ["items"])
+
+        return {
+            "success": True,
+            "message": "Your cart has been cleared.",
+            "removed_item_count": total_removed,
+            "cart": {
+                "cart_id": cart.id,
+                "restaurant_name": None,
+                "items": [],
+                "item_count": 0,
+                "subtotal": 0
+            }
+        }
+
+    except Exception:
+        db.rollback()
+        raise
+
+    finally:
+        db.close()
 
 # ============================================================
-# TOOL 4: VIEW CART
+# TOOL 5: VIEW CART
 # ============================================================
 
 @mcp.tool()
 def view_cart() -> dict:
-    """
-    View the authenticated user's current cart.
-    """
+    """View the authenticated user's current cart."""
 
     db = SessionLocal()
 
@@ -563,7 +632,7 @@ def view_cart() -> dict:
 
 
 # ============================================================
-# TOOL 5: PREVIEW ORDER
+# TOOL 6: PREVIEW ORDER
 # ============================================================
 
 @mcp.tool()
@@ -577,7 +646,6 @@ def preview_order() -> dict:
 
     try:
         user = get_authenticated_user(db)
-
         cart = get_user_cart(db, user)
 
         if not cart.items:
@@ -612,7 +680,9 @@ def preview_order() -> dict:
             if not dish:
                 return {
                     "success": False,
-                    "message": "A dish in your cart is no longer available."
+                    "message": (
+                        "A dish in your cart is no longer available."
+                    )
                 }
 
             if not check_dish_safety(user, dish):
@@ -684,7 +754,7 @@ def preview_order() -> dict:
 
 
 # ============================================================
-# TOOL 6: PLACE ORDER
+# TOOL 7: PLACE ORDER
 # ============================================================
 
 @mcp.tool()
@@ -725,7 +795,9 @@ def place_order(
         ):
             return {
                 "success": False,
-                "message": "Order confirmation has expired. Preview again."
+                "message": (
+                    "Order confirmation has expired. Preview again."
+                )
             }
 
         if order.total_amount > 2000 and not high_value_confirmed:
@@ -754,7 +826,6 @@ def place_order(
                 "message": "Restaurant is unavailable or closed."
             }
 
-        # Verify that the cart still matches the preview.
         cart_snapshot = {}
 
         for cart_item in cart.items:
@@ -774,7 +845,6 @@ def place_order(
                 )
             }
 
-        # Recheck dietary and allergen restrictions.
         for item in order.items:
 
             dish = db.query(Dish).filter(
@@ -819,14 +889,12 @@ def place_order(
 
 
 # ============================================================
-# TOOL 7: TRACK ORDER
+# TOOL 8: TRACK ORDER
 # ============================================================
 
 @mcp.tool()
 def track_order(order_id: int) -> dict:
-    """
-    Track an order belonging to the authenticated user.
-    """
+    """Track an order belonging to the authenticated user."""
 
     db = SessionLocal()
 
@@ -855,14 +923,12 @@ def track_order(order_id: int) -> dict:
 
 
 # ============================================================
-# TOOL 8: CANCEL ORDER
+# TOOL 9: CANCEL ORDER
 # ============================================================
 
 @mcp.tool()
 def cancel_order(order_id: int) -> dict:
-    """
-    Cancel an order if it is still in PLACED status.
-    """
+    """Cancel an order if it is still in PLACED status."""
 
     db = SessionLocal()
 
