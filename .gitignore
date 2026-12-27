@@ -1,21 +1,17 @@
-@"
-# Python
-venv/
-__pycache__/
+# Backend secrets
+backend/.env
+
+# Python environments
+backend/.venv/
+backend/venv/
+backend/**/__pycache__/
 *.pyc
 
-# Environment secrets
-.env
-*.env
-
-# Database
-*.db
+# Database files
+backend/twiggy.db
+backend/twiggy.db-shm
+backend/twiggy.db-wal
 
 # Frontend
-node_modules/
-dist/
-
-# VS Code
-.vscode/
-"@ | Set-Content .gitignore
-.venv/
+frontend/node_modules/
+frontend/.env
