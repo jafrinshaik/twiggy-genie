@@ -5,6 +5,9 @@ uvicorn[standard]
 
 # Database
 sqlalchemy
+# Database
+sqlalchemy
+psycopg2-binary
 
 # Configuration
 python-dotenv

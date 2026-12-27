@@ -1,4 +1,5 @@
 
+import os
 from datetime import datetime, timedelta
 from uuid import uuid4
 
@@ -20,7 +21,18 @@ from app.models.order import Order, OrderItem
 # MCP SERVER CONFIGURATION
 # ============================================================
 
-MCP_RESOURCE_URL = "http://127.0.0.1:8001/mcp"
+MCP_HOST = os.getenv("MCP_HOST", "0.0.0.0")
+MCP_PORT = int(os.getenv("PORT", "8001"))
+
+MCP_RESOURCE_URL = os.getenv(
+    "MCP_RESOURCE_URL",
+    "http://127.0.0.1:8001/mcp"
+)
+
+AUTH_ISSUER_URL = os.getenv(
+    "AUTH_ISSUER_URL",
+    "http://127.0.0.1:8000"
+)
 
 mcp = MCPServer(
     name="Twiggy Genie",
@@ -35,7 +47,7 @@ mcp = MCPServer(
     version="1.0.0",
     token_verifier=TwiggyTokenVerifier(),
     auth=AuthSettings(
-        issuer_url=AnyHttpUrl("http://127.0.0.1:8000"),
+        issuer_url=AnyHttpUrl(AUTH_ISSUER_URL),
         resource_server_url=AnyHttpUrl(MCP_RESOURCE_URL),
         required_scopes=[],
         validate_token_resource=False,
@@ -277,11 +289,6 @@ def search_restaurants(
     open_only: bool = True,
     limit: int = 10,
 ) -> dict:
-    """
-    Search restaurants using city, cuisine, price and rating.
-    Automatically respects the authenticated user's diet
-    and allergen restrictions.
-    """
 
     db = SessionLocal()
 
@@ -372,11 +379,6 @@ def search_restaurants(
 
 @mcp.tool()
 def get_menu(restaurant_id: str) -> dict:
-    """
-    Retrieve a restaurant menu.
-    Only returns dishes compatible with the user's diet
-    and allergen restrictions.
-    """
 
     db = SessionLocal()
 
@@ -436,7 +438,6 @@ def add_to_cart(
     dish_id: str,
     quantity: int = 1,
 ) -> dict:
-    """Add a dish to the authenticated user's cart."""
 
     db = SessionLocal()
 
@@ -546,13 +547,8 @@ def add_to_cart(
 # TOOL 4: CLEAR CART
 # ============================================================
 
-
 @mcp.tool()
 def clear_cart() -> dict:
-    """
-    Clear all items from the authenticated user's current cart.
-    Does not cancel or delete existing orders.
-    """
 
     db = SessionLocal()
 
@@ -561,7 +557,6 @@ def clear_cart() -> dict:
 
         cart = get_user_cart(db, user)
 
-        # Count items before deletion.
         removed_count = (
             db.query(CartItem)
             .filter(CartItem.cart_id == cart.id)
@@ -573,15 +568,12 @@ def clear_cart() -> dict:
             item.quantity for item in removed_count
         )
 
-        # Delete cart items directly instead of clearing
-        # the SQLAlchemy relationship collection.
         db.query(CartItem).filter(
             CartItem.cart_id == cart.id
         ).delete(synchronize_session=False)
 
         db.commit()
 
-        # Refresh the cart after deletion.
         db.expire(cart, ["items"])
 
         return {
@@ -604,13 +596,13 @@ def clear_cart() -> dict:
     finally:
         db.close()
 
+
 # ============================================================
 # TOOL 5: VIEW CART
 # ============================================================
 
 @mcp.tool()
 def view_cart() -> dict:
-    """View the authenticated user's current cart."""
 
     db = SessionLocal()
 
@@ -637,10 +629,6 @@ def view_cart() -> dict:
 
 @mcp.tool()
 def preview_order() -> dict:
-    """
-    Generate an order preview and temporary confirmation ID.
-    The preview expires after 10 minutes.
-    """
 
     db = SessionLocal()
 
@@ -762,10 +750,6 @@ def place_order(
     confirmation_id: str,
     high_value_confirmed: bool = False,
 ) -> dict:
-    """
-    Place an order using a valid, unexpired preview confirmation.
-    Orders above ₹2,000 require additional customer confirmation.
-    """
 
     db = SessionLocal()
 
@@ -894,7 +878,6 @@ def place_order(
 
 @mcp.tool()
 def track_order(order_id: int) -> dict:
-    """Track an order belonging to the authenticated user."""
 
     db = SessionLocal()
 
@@ -928,7 +911,6 @@ def track_order(order_id: int) -> dict:
 
 @mcp.tool()
 def cancel_order(order_id: int) -> dict:
-    """Cancel an order if it is still in PLACED status."""
 
     db = SessionLocal()
 
@@ -975,9 +957,15 @@ def cancel_order(order_id: int) -> dict:
 # ============================================================
 
 if __name__ == "__main__":
+
+    print("Starting Twiggy Genie MCP Server...")
+    print(f"Host: {MCP_HOST}")
+    print(f"Port: {MCP_PORT}")
+    print("Endpoint: /mcp")
+
     mcp.run(
         transport="streamable-http",
-        host="127.0.0.1",
-        port=8001,
+        host=MCP_HOST,
+        port=MCP_PORT,
         streamable_http_path="/mcp",
     )
